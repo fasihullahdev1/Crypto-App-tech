@@ -2,11 +2,10 @@ package utils
 
 import (
 	"fmt"
-	"log"
 	"strconv"
 	"time"
 
-	logger "github.com/sirupsen/logrus"
+	log "github.com/sirupsen/logrus"
 	blockchain "github.com/workspace/the-crypto-project/core"
 	"github.com/workspace/the-crypto-project/p2p"
 	"github.com/workspace/the-crypto-project/wallet"
@@ -39,17 +38,18 @@ type SendResponse struct {
 
 func (cli *CommandLine) StartNode(listenPort, minerAddress string, miner, fullNode bool, fn func(*p2p.Network)) {
 	if miner {
-		logger.Infof("Starting Node %s as a MINER\n", listenPort)
-	} else {
-		logger.Infof("Starting Node %s\n", listenPort)
-	}
-	if len(minerAddress) > 0 {
-		if wallet.ValidateAddress(minerAddress) {
-			logger.Info("Mining is ON. Address to receive rewards:", minerAddress)
-		} else {
-			log.Fatal("Please provide a valid miner address")
+		log.Infof("Starting Node %s as a MINER\n", listenPort)
+		if len(minerAddress) > 0 {
+			if wallet.ValidateAddress(minerAddress) {
+				log.Info("Mining is ON. Address to receive rewards:", minerAddress)
+			} else {
+				log.Fatal("Please provide a valid miner address")
+			}
 		}
+	} else {
+		log.Infof("Starting Node on PORT: %s\n", listenPort)
 	}
+
 	chain := cli.Blockchain.ContinueBlockchain()
 	p2p.StartNode(chain, listenPort, minerAddress, miner, fullNode, fn)
 }
@@ -66,20 +66,20 @@ func (cli *CommandLine) UpdateInstance(InstanceId string, closeDbAlways bool) *C
 func (cli *CommandLine) Send(from string, to string, amount float64, mineNow bool) SendResponse {
 
 	if !wallet.ValidateAddress(from) {
-		fmt.Println("sendFrom address is Invalid ")
+		log.Warn("sendFrom address is Invalid ")
 		return SendResponse{
 			Error: &Error{
 				Code:    5028,
-				Message: "sendTo address is Invalid",
+				Message: "sendto address is Invalid",
 			},
 		}
 	}
 	if !wallet.ValidateAddress(to) {
-		fmt.Println("sendFrom address is Invalid ")
+		log.Warn("sendFrom address is Invalid ")
 		return SendResponse{
 			Error: &Error{
 				Code:    5028,
-				Message: "sendFrom address is Invalid",
+				Message: "sendfrom address is Invalid",
 			},
 		}
 	}
@@ -119,13 +119,12 @@ func (cli *CommandLine) Send(from string, to string, amount float64, mineNow boo
 			cli.P2p.Blocks <- block
 		}
 	} else {
-		// network.SendTx(network.KnownNodes[0], tx)
 		if cli.P2p != nil {
 			cli.P2p.Transactions <- tx
 		}
 		fmt.Println("")
 	}
-	fmt.Println("Success!")
+	log.Info("Successful transaction")
 	return SendResponse{
 		SendTo:    to,
 		SendFrom:  from,
@@ -144,7 +143,7 @@ func (cli *CommandLine) CreateBlockchain(address string) {
 	}
 	utxos := blockchain.UXTOSet{chain}
 	utxos.Compute()
-	fmt.Println("Initialized Blockchain Successfully")
+	log.Info("Initialized Blockchain Successfully")
 }
 
 func (cli *CommandLine) ComputeUTXOs() {
@@ -156,7 +155,7 @@ func (cli *CommandLine) ComputeUTXOs() {
 	utxos := blockchain.UXTOSet{chain}
 	utxos.Compute()
 	count := utxos.CountTransactions()
-	fmt.Printf("Rebuild DONE!!!!, there are %d transactions in the utxos set", count)
+	log.Info("Rebuild DONE!!!!, there are %d transactions in the utxos set", count)
 }
 func (cli *CommandLine) GetBalance(address string) BalanceResponse {
 	if !wallet.ValidateAddress(address) {
@@ -176,7 +175,7 @@ func (cli *CommandLine) GetBalance(address string) BalanceResponse {
 		balance += out.Value
 	}
 
-	fmt.Printf("Balance of %s:%f\n", address, balance)
+	log.Info("Balance of %s:%f\n", address, balance)
 
 	return BalanceResponse{
 		balance,
@@ -192,7 +191,7 @@ func (cli *CommandLine) CreateWallet() string {
 	address := wallets.AddWallet()
 	wallets.SaveFile(cwd)
 
-	fmt.Println(address)
+	log.Info("ADDRESS:", address)
 	return address
 }
 
